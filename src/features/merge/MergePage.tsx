@@ -15,7 +15,8 @@ import {
 } from "@dnd-kit/sortable";
 import { useRef, useState } from "react";
 import { Dropzone } from "../../components/Dropzone";
-import { ToolNavigation } from "../../components/ToolNavigation";
+import { ToolLayout } from "../../components/ToolLayout";
+import { useToast } from "../../components/ToastProvider";
 import {
   exceedsTotalSizeWarningLimit,
   validatePdfFile,
@@ -42,11 +43,10 @@ function errorMessage(error: unknown): string {
 export function MergePage() {
   const [files, setFiles] = useState<SourceFile[]>([]);
   const [mergedPdf, setMergedPdf] = useState<Uint8Array | null>(null);
-  const [errors, setErrors] = useState<string[]>([]);
-  const [success, setSuccess] = useState<string | null>(null);
   const [isReading, setIsReading] = useState(false);
   const [isMerging, setIsMerging] = useState(false);
   const isReadingRef = useRef(false);
+  const showToast = useToast();
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -57,15 +57,16 @@ export function MergePage() {
 
   async function addFiles(incomingFiles: readonly File[]) {
     if (isReadingRef.current) {
-      setErrors(["Wait for the current PDF import to finish before adding more."]);
+      showToast(
+        "error",
+        "Wait for the current PDF import to finish before adding more.",
+      );
       return;
     }
 
     isReadingRef.current = true;
     setIsReading(true);
-    setErrors([]);
     setMergedPdf(null);
-    setSuccess(null);
 
     const acceptedFiles: SourceFile[] = [];
     const importErrors: string[] = [];
@@ -99,7 +100,9 @@ export function MergePage() {
       }
 
       setFiles((currentFiles) => [...currentFiles, ...acceptedFiles]);
-      setErrors(importErrors);
+      if (importErrors.length > 0) {
+        showToast("error", importErrors.join("\n"));
+      }
     } finally {
       isReadingRef.current = false;
       setIsReading(false);
@@ -115,8 +118,6 @@ export function MergePage() {
 
     setFiles((currentFiles) => arrayMove(currentFiles, oldIndex, newIndex));
     setMergedPdf(null);
-    setErrors([]);
-    setSuccess(null);
   }
 
   function handleDragEnd(event: DragEndEvent) {
@@ -133,8 +134,6 @@ export function MergePage() {
 
     setFiles((currentFiles) => arrayMove(currentFiles, oldIndex, newIndex));
     setMergedPdf(null);
-    setErrors([]);
-    setSuccess(null);
   }
 
   function removeFile(fileId: string) {
@@ -142,22 +141,16 @@ export function MergePage() {
       currentFiles.filter((file) => file.id !== fileId),
     );
     setMergedPdf(null);
-    setErrors([]);
-    setSuccess(null);
   }
 
   function clearFiles() {
     setFiles([]);
     setMergedPdf(null);
-    setErrors([]);
-    setSuccess(null);
   }
 
   async function mergeFiles() {
     setIsMerging(true);
-    setErrors([]);
     setMergedPdf(null);
-    setSuccess(null);
 
     try {
       const pageRefs = createMergePageRefs(files);
@@ -167,9 +160,12 @@ export function MergePage() {
       }
       const outputBytes = await buildPdfInWorker(sourceBytes, pageRefs);
       setMergedPdf(outputBytes);
-      setSuccess(`Merged ${files.length} PDFs. Your file is ready to download.`);
+      showToast(
+        "success",
+        `Merged ${files.length} PDFs. Your file is ready to download.`,
+      );
     } catch (error: unknown) {
-      setErrors([`Merge failed: ${errorMessage(error)}`]);
+      showToast("error", `Merge failed: ${errorMessage(error)}`);
     } finally {
       setIsMerging(false);
     }
@@ -180,13 +176,11 @@ export function MergePage() {
       return;
     }
 
-    setErrors([]);
-    setSuccess(null);
     try {
       downloadFile(mergedPdf, "merged.pdf", "application/pdf");
-      setSuccess("Download started: merged.pdf.");
+      showToast("success", "Download started: merged.pdf.");
     } catch (error: unknown) {
-      setErrors([`Download failed: ${errorMessage(error)}`]);
+      showToast("error", `Download failed: ${errorMessage(error)}`);
     }
   }
 
@@ -197,131 +191,110 @@ export function MergePage() {
   const isBusy = isReading || isMerging;
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-5xl flex-col px-4 py-8 sm:px-8 sm:py-12">
-      <header className="mb-12">
-        <div className="mb-6 text-base font-semibold text-text">PDF Toolkit</div>
-        <ToolNavigation />
-      </header>
-      <main className="flex flex-1 flex-col">
-        <section className="mb-8 max-w-2xl">
-          <h1 className="mb-3 text-[28px] font-semibold tracking-tight text-text">
-            Merge PDFs
-          </h1>
-          <p className="text-base leading-7 text-muted">
-            Add at least two PDFs, arrange them in the order you want, then
-            merge and download them.
-          </p>
-        </section>
+    <ToolLayout>
+      <section className="mb-8 max-w-2xl">
+        <p className="mb-2 text-sm font-medium text-accent">PDF WORKSPACE</p>
+        <h1 className="mb-3 text-[28px] font-semibold tracking-tight text-text">
+          Merge PDFs
+        </h1>
+        <p className="text-base leading-7 text-muted">
+          Add at least two PDFs, arrange them in the order you want, then merge
+          and download them.
+        </p>
+      </section>
 
-        <Dropzone
-          isDisabled={isBusy}
-          isReading={isReading}
-          multiple
-          onFilesSelected={(selectedFiles) => void addFiles(selectedFiles)}
-        />
+      <Dropzone
+        isDisabled={isBusy}
+        isReading={isReading}
+        multiple
+        onFilesSelected={(selectedFiles) => void addFiles(selectedFiles)}
+      />
 
-        {errors.length > 0 && (
-          <div aria-live="assertive" className="mt-4 space-y-2 text-sm text-danger">
-            {errors.map((error, index) => (
-              <p key={`${index}-${error}`}>{error}</p>
-            ))}
-          </div>
-        )}
-
-        {files.length === 0 ? (
-          <p className="mt-6 text-sm text-muted">
-            No PDFs added yet. Choose at least two PDFs to get started.
-          </p>
-        ) : (
-          <section aria-label="PDFs to merge" className="mt-6">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-              <p aria-live="polite" className="text-sm text-muted">
-                {files.length} {files.length === 1 ? "PDF" : "PDFs"} ·{" "}
-                {totalPages} {totalPages === 1 ? "page" : "pages"}
-              </p>
-              <button
-                className="min-h-11 rounded-lg border border-border px-4 text-sm text-text outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
-                disabled={isBusy}
-                onClick={clearFiles}
-                type="button"
-              >
-                Clear files
-              </button>
-            </div>
-
-            <DndContext
-              collisionDetection={closestCenter}
-              onDragEnd={handleDragEnd}
-              sensors={sensors}
-            >
-              <SortableContext
-                items={files.map((file) => file.id)}
-                strategy={verticalListSortingStrategy}
-              >
-                <ul className="space-y-3">
-                  {files.map((file, index) => (
-                    <SortableFileRow
-                      file={file}
-                      index={index}
-                      isDisabled={isBusy}
-                      key={file.id}
-                      onMoveDown={() => moveFile(file.id, 1)}
-                      onMoveUp={() => moveFile(file.id, -1)}
-                      onRemove={() => removeFile(file.id)}
-                      totalFiles={files.length}
-                    />
-                  ))}
-                </ul>
-              </SortableContext>
-            </DndContext>
-
-            {hasSizeWarning && (
-              <p className="mt-4 text-sm text-muted">
-                These files total more than 100 MB. Large files may use more
-                memory.
-              </p>
-            )}
-          </section>
-        )}
-
-        <div className="mt-6 flex flex-wrap items-center gap-3">
-          <button
-            className="min-h-11 rounded-lg bg-accent px-5 py-2 text-sm font-medium text-surface outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-            disabled={files.length < 2 || isBusy}
-            onClick={() => void mergeFiles()}
-            type="button"
-          >
-            {isMerging ? "Merging PDFs…" : "Create merged PDF"}
-          </button>
-          {mergedPdf && (
+      {files.length === 0 ? (
+        <p className="mt-6 rounded-xl border border-border bg-surface p-5 text-sm text-muted">
+          No PDFs added yet. Choose at least two PDFs to get started.
+        </p>
+      ) : (
+        <section aria-label="PDFs to merge" className="mt-6">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <p aria-live="polite" className="text-sm text-muted">
+              {files.length} {files.length === 1 ? "PDF" : "PDFs"} ·{" "}
+              {totalPages} {totalPages === 1 ? "page" : "pages"}
+            </p>
             <button
-              className="min-h-11 rounded-lg border border-border px-5 py-2 text-sm font-medium text-text outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+              className="min-h-11 rounded-lg border border-border bg-surface px-4 text-sm text-text outline-none transition-colors hover:bg-bg focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
               disabled={isBusy}
-              onClick={handleDownload}
+              onClick={clearFiles}
               type="button"
             >
-              Download merged.pdf
+              Clear files
             </button>
-          )}
-          {files.length === 1 && (
-            <p className="text-sm text-muted">Add one more PDF to merge.</p>
-          )}
-        </div>
+          </div>
 
-        {isMerging && (
-          <p aria-live="polite" className="mt-4 text-sm text-muted">
-            Preparing your merged PDF…
-          </p>
+          <DndContext
+            collisionDetection={closestCenter}
+            onDragEnd={handleDragEnd}
+            sensors={sensors}
+          >
+            <SortableContext
+              items={files.map((file) => file.id)}
+              strategy={verticalListSortingStrategy}
+            >
+              <ul className="space-y-3">
+                {files.map((file, index) => (
+                  <SortableFileRow
+                    file={file}
+                    index={index}
+                    isDisabled={isBusy}
+                    key={file.id}
+                    onMoveDown={() => moveFile(file.id, 1)}
+                    onMoveUp={() => moveFile(file.id, -1)}
+                    onRemove={() => removeFile(file.id)}
+                    totalFiles={files.length}
+                  />
+                ))}
+              </ul>
+            </SortableContext>
+          </DndContext>
+
+          {hasSizeWarning && (
+            <p className="mt-4 text-sm text-muted">
+              These files total more than 100 MB. Large files may use more
+              memory.
+            </p>
+          )}
+        </section>
+      )}
+
+      <div className="mt-6 flex flex-wrap items-center gap-3">
+        <button
+          className="min-h-11 rounded-lg bg-accent px-5 py-2 text-sm font-medium text-surface outline-none transition-colors hover:bg-accent/90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+          disabled={files.length < 2 || isBusy}
+          onClick={() => void mergeFiles()}
+          type="button"
+        >
+          {isMerging ? "Merging PDFs…" : "Create merged PDF"}
+        </button>
+        {mergedPdf && (
+          <button
+            className="min-h-11 rounded-lg border border-border bg-surface px-5 py-2 text-sm font-medium text-text outline-none transition-colors hover:bg-bg focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+            disabled={isBusy}
+            onClick={handleDownload}
+            type="button"
+          >
+            Download merged.pdf
+          </button>
         )}
-        {success && (
-          <p aria-live="polite" className="mt-4 text-sm text-text">
-            {success}
-          </p>
+        {files.length === 1 && (
+          <p className="text-sm text-muted">Add one more PDF to merge.</p>
         )}
-      </main>
-      <footer className="pt-12 text-sm text-muted">
-        Files are processed locally in your browser and are never uploaded.
-      </footer>
-    </div>
+      </div>
+
+      {isMerging && (
+        <p aria-live="polite" className="mt-4 text-sm text-muted">
+          Preparing your merged PDF…
+        </p>
+      )}
+    </ToolLayout>
   );
 }

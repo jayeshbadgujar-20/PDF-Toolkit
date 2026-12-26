@@ -35,6 +35,8 @@ Privacy note         sticky bar: count | Clear | Download
 - **PageThumb:** page number, rotate, delete, drag handle.
 - **Button:** primary (accent), secondary (border), disabled, busy.
 - Empty, progress and success states on every tool.
+- **Toast:** errors use the danger token and remain until dismissed; success
+  messages use the accent token and dismiss automatically.
 
 ## Accessibility
 - Visible focus ring; touch targets at least 44 px.

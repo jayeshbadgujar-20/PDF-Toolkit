@@ -34,7 +34,7 @@ export function SortableFileRow({
   return (
     <li
       ref={setNodeRef}
-      className={`flex flex-wrap items-center gap-3 rounded-lg border bg-surface p-3 ${
+      className={`flex flex-wrap items-center gap-3 rounded-xl border bg-surface p-4 ${
         isDragging ? "border-accent opacity-70" : "border-border"
       }`}
       style={{
@@ -47,7 +47,7 @@ export function SortableFileRow({
         {...attributes}
         {...listeners}
         aria-label={`Drag to reorder ${file.name}`}
-        className="min-h-11 rounded-lg border border-border px-3 text-sm text-text outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
+        className="min-h-11 rounded-lg border border-border bg-bg px-3 text-sm font-medium text-text outline-none transition-colors hover:bg-border focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
         disabled={isDisabled}
         type="button"
       >
@@ -68,7 +68,7 @@ export function SortableFileRow({
       <div className="flex gap-2">
         <button
           aria-label={`Move ${file.name} up`}
-          className="min-h-11 rounded-lg border border-border px-3 text-sm text-text outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
+          className="min-h-11 rounded-lg border border-border bg-surface px-3 text-sm text-text outline-none transition-colors hover:bg-bg focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
           disabled={isDisabled || index === 0}
           onClick={onMoveUp}
           type="button"
@@ -77,7 +77,7 @@ export function SortableFileRow({
         </button>
         <button
           aria-label={`Move ${file.name} down`}
-          className="min-h-11 rounded-lg border border-border px-3 text-sm text-text outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
+          className="min-h-11 rounded-lg border border-border bg-surface px-3 text-sm text-text outline-none transition-colors hover:bg-bg focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
           disabled={isDisabled || index === totalFiles - 1}
           onClick={onMoveDown}
           type="button"
@@ -86,7 +86,7 @@ export function SortableFileRow({
         </button>
         <button
           aria-label={`Remove ${file.name}`}
-          className="min-h-11 rounded-lg border border-border px-3 text-sm text-text outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
+          className="min-h-11 rounded-lg border border-border bg-surface px-3 text-sm text-danger outline-none transition-colors hover:bg-bg focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
           disabled={isDisabled}
           onClick={onRemove}
           type="button"

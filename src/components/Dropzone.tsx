@@ -40,8 +40,10 @@ export function Dropzone({
       <div
         aria-busy={isReading}
         aria-disabled={isDisabled}
-        className={`rounded-lg border-2 border-dashed bg-surface p-8 text-center transition-colors sm:p-10 ${
-          isDragOver ? "border-accent bg-bg" : "border-border"
+        className={`rounded-2xl border border-dashed bg-surface p-6 text-center transition-colors sm:p-10 ${
+          isDragOver
+            ? "border-accent bg-bg ring-2 ring-accent/10"
+            : "border-border hover:border-accent/50"
         }`}
         onDragEnter={(event) => {
           event.preventDefault();
@@ -53,11 +55,27 @@ export function Dropzone({
         onDragLeave={() => setIsDragOver(false)}
         onDrop={handleDrop}
       >
-        <p className="mb-2 text-xl font-medium text-text">
-          Drop {multiple ? "PDFs" : "a PDF"} here
+        <span className="mx-auto mb-5 grid size-12 place-items-center rounded-xl bg-bg text-accent">
+          <svg
+            aria-hidden="true"
+            className="size-6"
+            fill="none"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M12 15.75V3.75m0 0L7.5 8.25M12 3.75l4.5 4.5M4.5 14.25v4.5A1.5 1.5 0 006 20.25h12a1.5 1.5 0 001.5-1.5v-4.5"
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="1.8"
+            />
+          </svg>
+        </span>
+        <p className="mb-2 text-xl font-semibold tracking-tight text-text">
+          Drop {multiple ? "your PDFs" : "a PDF"} here
         </p>
         <p className="mb-6 text-sm text-muted">
-          or select {multiple ? "multiple files" : "a file"} from your device
+          PDF files only · Processed privately on this device
         </p>
         <input
           ref={inputRef}
@@ -76,7 +94,7 @@ export function Dropzone({
           onClick={() => inputRef.current?.click()}
           type="button"
         >
-          Browse PDFs
+          Browse {multiple ? "PDFs" : "PDF"}
         </button>
         {isReading && (
           <p aria-live="polite" className="mt-6 text-sm text-muted">

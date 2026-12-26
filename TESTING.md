@@ -15,6 +15,8 @@
 - Split `1-3, 5` and every-page mode; confirm ZIP contents and filenames.
 - Reorder pages by drag, keyboard, and move buttons; rotate, delete, undo, and
   confirm the downloaded PDF follows the visible order.
+- Submit invalid files and verify dismissible error toasts; complete an action
+  and verify its success toast dismisses automatically.
 - Build and preview the PWA, install it on a phone, then reload in airplane
   mode; verify the app shell loads and no PDF appears in Cache Storage.
 - Open and refresh `/split` and `/reorder` on the Vercel preview deployment.

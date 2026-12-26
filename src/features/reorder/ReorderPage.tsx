@@ -15,7 +15,8 @@ import {
 import { useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { Dropzone } from "../../components/Dropzone";
-import { ToolNavigation } from "../../components/ToolNavigation";
+import { ToolLayout } from "../../components/ToolLayout";
+import { useToast } from "../../components/ToastProvider";
 import {
   exceedsTotalSizeWarningLimit,
   validatePdfFile,
@@ -43,7 +44,7 @@ const validationMessages = {
 } as const;
 
 const actionClass =
-  "min-h-11 rounded-lg border border-border px-4 text-sm text-text outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60";
+  "min-h-11 rounded-lg border border-border bg-surface px-4 text-sm text-text outline-none transition-colors hover:bg-bg focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60";
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "Unknown PDF error.";
@@ -59,14 +60,13 @@ export function ReorderPage() {
   const [pages, setPages] = useState<PageRef[]>([]);
   const [undoSnapshot, setUndoSnapshot] = useState<PageRef[] | null>(null);
   const [outputPdf, setOutputPdf] = useState<Uint8Array | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
   const [isReading, setIsReading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const loadingTaskRef = useRef<ReturnType<typeof createPdfLoadingTask> | null>(
     null,
   );
   const importIdRef = useRef(0);
+  const showToast = useToast();
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -89,28 +89,27 @@ export function ReorderPage() {
 
   async function importFile(selectedFiles: readonly File[]) {
     if (selectedFiles.length !== 1) {
-      setError("Choose one PDF at a time to reorder pages.");
-      setSuccess(null);
+      showToast("error", "Choose one PDF at a time to reorder pages.");
       return;
     }
 
     const file = selectedFiles[0];
     if (!file) {
-      setError("No PDF was selected.");
+      showToast("error", "No PDF was selected.");
       return;
     }
     const validation = validatePdfFile(file);
     if (!validation.valid) {
-      setError(`${file.name}: ${validationMessages[validation.reason]}`);
-      setSuccess(null);
+      showToast(
+        "error",
+        `${file.name}: ${validationMessages[validation.reason]}`,
+      );
       return;
     }
 
     const importId = importIdRef.current + 1;
     importIdRef.current = importId;
     setIsReading(true);
-    setError(null);
-    setSuccess(null);
     setSourceFile(null);
     setPdfDocument(null);
     setPages([]);
@@ -156,7 +155,7 @@ export function ReorderPage() {
         }
       }
       if (importId === importIdRef.current) {
-        setError(`Could not read PDF: ${errorMessage(importError)}`);
+        showToast("error", `Could not read PDF: ${errorMessage(importError)}`);
       }
     } finally {
       if (importId === importIdRef.current) {
@@ -169,8 +168,6 @@ export function ReorderPage() {
     setUndoSnapshot(pages);
     setPages(nextPages);
     setOutputPdf(null);
-    setError(null);
-    setSuccess(null);
   }
 
   function handleDragEnd(event: DragEndEvent) {
@@ -192,27 +189,27 @@ export function ReorderPage() {
     setPages(undoSnapshot);
     setUndoSnapshot(null);
     setOutputPdf(null);
-    setError(null);
-    setSuccess("Undid the last page change.");
+    showToast("success", "Undid the last page change.");
   }
 
   async function createOutputPdf() {
     if (!sourceFile || pages.length === 0) {
-      setError("Keep at least one page to create a PDF.");
+      showToast("error", "Keep at least one page to create a PDF.");
       return;
     }
 
     setIsSaving(true);
-    setError(null);
-    setSuccess(null);
     setOutputPdf(null);
     try {
       const sourceBytes = new Map([[sourceFile.id, sourceFile.bytes]]);
       const outputBytes = await buildPdfInWorker(sourceBytes, pages);
       setOutputPdf(outputBytes);
-      setSuccess("Your reordered PDF is ready to download.");
+      showToast("success", "Your reordered PDF is ready to download.");
     } catch (buildError: unknown) {
-      setError(`Could not create the reordered PDF: ${errorMessage(buildError)}`);
+      showToast(
+        "error",
+        `Could not create the reordered PDF: ${errorMessage(buildError)}`,
+      );
     } finally {
       setIsSaving(false);
     }
@@ -222,13 +219,11 @@ export function ReorderPage() {
     if (!outputPdf) {
       return;
     }
-    setError(null);
-    setSuccess(null);
     try {
       downloadFile(outputPdf, "reordered.pdf", "application/pdf");
-      setSuccess("Download started: reordered.pdf.");
+      showToast("success", "Download started: reordered.pdf.");
     } catch (downloadError: unknown) {
-      setError(`Download failed: ${errorMessage(downloadError)}`);
+      showToast("error", `Download failed: ${errorMessage(downloadError)}`);
     }
   }
 
@@ -238,138 +233,119 @@ export function ReorderPage() {
     exceedsTotalSizeWarningLimit([{ size: sourceFile.bytes.byteLength }]);
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-5xl flex-col px-4 py-8 sm:px-8 sm:py-12">
-      <header className="mb-12">
-        <div className="mb-6 text-base font-semibold text-text">PDF Toolkit</div>
-        <ToolNavigation />
-      </header>
-      <main className="flex flex-1 flex-col">
-        <section className="mb-8 max-w-2xl">
-          <h1 className="mb-3 text-[28px] font-semibold tracking-tight text-text">
-            Reorder PDF pages
-          </h1>
-          <p className="text-base leading-7 text-muted">
-            Choose one PDF to preview its pages. Reorder, rotate, or remove
-            pages, then create a new PDF. Processing stays on this device.
-          </p>
-        </section>
+    <ToolLayout>
+      <section className="mb-8 max-w-2xl">
+        <p className="mb-2 text-sm font-medium text-accent">PDF WORKSPACE</p>
+        <h1 className="mb-3 text-[28px] font-semibold tracking-tight text-text">
+          Reorder PDF pages
+        </h1>
+        <p className="text-base leading-7 text-muted">
+          Choose one PDF to preview its pages. Reorder, rotate, or remove pages,
+          then create a new PDF. Processing stays on this device.
+        </p>
+      </section>
 
-        <Dropzone
-          isDisabled={isBusy}
-          isReading={isReading}
-          multiple={false}
-          onFilesSelected={(selectedFiles) => void importFile(selectedFiles)}
-        />
+      <Dropzone
+        isDisabled={isBusy}
+        isReading={isReading}
+        multiple={false}
+        onFilesSelected={(selectedFiles) => void importFile(selectedFiles)}
+      />
 
-        {error && (
-          <p aria-live="assertive" className="mt-4 text-sm text-danger">
-            {error}
-          </p>
-        )}
-        {success && (
-          <p aria-live="polite" className="mt-4 text-sm text-muted">
-            {success}
-          </p>
-        )}
-        {hasSizeWarning && (
-          <p className="mt-4 text-sm text-muted">
-            This large PDF may take longer to process and use more device memory.
-          </p>
-        )}
+      {hasSizeWarning && (
+        <p className="mt-4 rounded-lg border border-border bg-surface px-4 py-3 text-sm text-muted">
+          This large PDF may take longer to process and use more device memory.
+        </p>
+      )}
 
-        {!sourceFile && !isReading && (
-          <p className="mt-6 text-sm text-muted">
-            No PDF selected. Choose a PDF to see and edit its pages.
-          </p>
-        )}
+      {!sourceFile && !isReading && (
+        <p className="mt-6 rounded-xl border border-border bg-surface p-5 text-sm text-muted">
+          No PDF selected. Choose a PDF to see and edit its pages.
+        </p>
+      )}
 
-        {sourceFile && pdfDocument && (
-          <section aria-label="PDF pages" className="mt-6">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="break-all text-sm font-medium text-text">
-                  {sourceFile.name}
-                </p>
-                <p aria-live="polite" className="mt-1 text-sm text-muted">
-                  {pages.length} of {sourceFile.pageCount}{" "}
-                  {sourceFile.pageCount === 1 ? "page" : "pages"} kept
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  className={actionClass}
-                  disabled={isBusy || !undoSnapshot}
-                  onClick={handleUndo}
-                  type="button"
-                >
-                  Undo last change
-                </button>
-                <button
-                  className="min-h-11 rounded-lg bg-accent px-4 text-sm font-medium text-surface outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
-                  disabled={isBusy || pages.length === 0}
-                  onClick={() => void createOutputPdf()}
-                  type="button"
-                >
-                  {isSaving ? "Creating PDF…" : "Create reordered PDF"}
-                </button>
-                {outputPdf && (
-                  <button
-                    className={actionClass}
-                    disabled={isBusy}
-                    onClick={handleDownload}
-                    type="button"
-                  >
-                    Download PDF
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {pages.length === 0 ? (
-              <p className="rounded-lg border border-border bg-surface p-4 text-sm text-muted">
-                All pages have been removed. Undo the last change to restore a
-                page before creating a PDF.
+      {sourceFile && pdfDocument && (
+        <section aria-label="PDF pages" className="mt-6">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-4 sm:p-5">
+            <div>
+              <p className="break-all text-sm font-semibold text-text">
+                {sourceFile.name}
               </p>
-            ) : (
-              <DndContext
-                collisionDetection={closestCenter}
-                onDragEnd={handleDragEnd}
-                sensors={sensors}
+              <p aria-live="polite" className="mt-1 text-sm text-muted">
+                {pages.length} of {sourceFile.pageCount}{" "}
+                {sourceFile.pageCount === 1 ? "page" : "pages"} kept
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                className={actionClass}
+                disabled={isBusy || !undoSnapshot}
+                onClick={handleUndo}
+                type="button"
               >
-                <SortableContext
-                  items={pages.map((page) => page.id)}
-                  strategy={rectSortingStrategy}
+                Undo last change
+              </button>
+              <button
+                className="min-h-11 rounded-lg bg-accent px-4 text-sm font-medium text-surface outline-none transition-colors hover:bg-accent/90 focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
+                disabled={isBusy || pages.length === 0}
+                onClick={() => void createOutputPdf()}
+                type="button"
+              >
+                {isSaving ? "Creating PDF…" : "Create reordered PDF"}
+              </button>
+              {outputPdf && (
+                <button
+                  className={`${actionClass} bg-surface transition-colors hover:bg-bg`}
+                  disabled={isBusy}
+                  onClick={handleDownload}
+                  type="button"
                 >
-                  <ol className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {pages.map((page, index) => (
-                      <SortablePageCard
-                        key={page.id}
-                        document={pdfDocument}
-                        index={index}
-                        isDisabled={isBusy}
-                        onMoveLeft={() =>
-                          commitPages(movePageBy(pages, page.id, -1))
-                        }
-                        onMoveRight={() =>
-                          commitPages(movePageBy(pages, page.id, 1))
-                        }
-                        onRemove={() =>
-                          commitPages(removePage(pages, page.id))
-                        }
-                        onRotate={() =>
-                          commitPages(rotatePage(pages, page.id))
-                        }
-                        page={page}
-                        totalPages={pages.length}
-                      />
-                    ))}
-                  </ol>
-                </SortableContext>
-              </DndContext>
-            )}
-          </section>
-        )}
-      </main>
-    </div>
+                  Download PDF
+                </button>
+              )}
+            </div>
+          </div>
+
+          {pages.length === 0 ? (
+            <p className="rounded-xl border border-border bg-surface p-5 text-sm text-muted">
+              All pages have been removed. Undo the last change to restore a
+              page before creating a PDF.
+            </p>
+          ) : (
+            <DndContext
+              collisionDetection={closestCenter}
+              onDragEnd={handleDragEnd}
+              sensors={sensors}
+            >
+              <SortableContext
+                items={pages.map((page) => page.id)}
+                strategy={rectSortingStrategy}
+              >
+                <ol className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {pages.map((page, index) => (
+                    <SortablePageCard
+                      key={page.id}
+                      document={pdfDocument}
+                      index={index}
+                      isDisabled={isBusy}
+                      onMoveLeft={() =>
+                        commitPages(movePageBy(pages, page.id, -1))
+                      }
+                      onMoveRight={() =>
+                        commitPages(movePageBy(pages, page.id, 1))
+                      }
+                      onRemove={() => commitPages(removePage(pages, page.id))}
+                      onRotate={() => commitPages(rotatePage(pages, page.id))}
+                      page={page}
+                      totalPages={pages.length}
+                    />
+                  ))}
+                </ol>
+              </SortableContext>
+            </DndContext>
+          )}
+        </section>
+      )}
+    </ToolLayout>
   );
 }

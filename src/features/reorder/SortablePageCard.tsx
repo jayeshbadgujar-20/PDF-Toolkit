@@ -17,7 +17,9 @@ interface SortablePageCardProps {
 }
 
 const actionClass =
-  "min-h-11 rounded-lg border border-border px-3 text-sm text-text outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60";
+  "min-h-11 rounded-lg border border-border bg-surface px-3 text-sm text-text outline-none transition-colors hover:bg-bg focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60";
+const destructiveActionClass =
+  "min-h-11 rounded-lg border border-border bg-surface px-3 text-sm text-danger outline-none transition-colors hover:bg-bg focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60";
 
 export function SortablePageCard({
   page,
@@ -43,7 +45,7 @@ export function SortablePageCard({
   return (
     <li
       ref={setNodeRef}
-      className={`overflow-hidden rounded-lg border bg-surface ${
+      className={`overflow-hidden rounded-xl border bg-surface ${
         isDragging ? "border-accent opacity-70" : "border-border"
       }`}
       style={{
@@ -102,7 +104,7 @@ export function SortablePageCard({
         </button>
         <button
           aria-label={`Delete page ${index + 1}`}
-          className={actionClass}
+          className={destructiveActionClass}
           disabled={isDisabled}
           onClick={onRemove}
           type="button"

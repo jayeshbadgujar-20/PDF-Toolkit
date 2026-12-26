@@ -1,11 +1,13 @@
 import { NavLink } from "react-router-dom";
 
 const linkClass =
-  "min-h-11 rounded-lg px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-accent";
+  "min-h-11 rounded-lg border px-4 py-2 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent";
 
 function navigationClass(isActive: boolean): string {
   return `${linkClass} ${
-    isActive ? "bg-accent text-surface" : "text-muted hover:text-text"
+    isActive
+      ? "border-accent bg-accent text-surface"
+      : "border-transparent text-muted hover:bg-bg hover:text-text"
   }`;
 }
 
